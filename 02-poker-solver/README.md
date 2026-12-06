@@ -12,8 +12,8 @@
 
 | 文件 | 说明 |
 | :--- | :--- |
-| `PokerSolver-PC.zip` | Windows 64 位，解压双击 `PokerSolver.exe`，**不需要安装任何环境** |
-| `PokerSolver.apk` | Android，IL2CPP + ARM64，8 GB 内存机型推荐 |
+| `PokerSolver-PC-v1.0.zip` | Windows 64 位，解压双击 `PokerSolver.exe`，**不需要安装任何环境** |
+| `PokerSolver-Android-v1.0.apk` | Android，IL2CPP + ARM64，8 GB 内存机型推荐 |
 
 ### 路线 B：想验证算法 —— 从源码运行
 
