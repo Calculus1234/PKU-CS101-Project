@@ -192,6 +192,9 @@ Release 里的 `Furina.zip` 是**用本框架打包的芙宁娜角色**。
 **不填 API Key 也能用**——宠物动作、拖拽、托盘都正常，只是不能聊天。
 在游戏里**按 Esc 直接填 Key**（不用改配置文件）。
 
+需要写配置文件时，参考仓库里的 [`config.example.json`](config.example.json)（`apiKey` 为空）。
+**仓库与 Release 中都不包含任何真实密钥。**
+
 ### 从源码构建
 
 需要 Unity 2022.3 + URP 14 + 模型与材质资源。完整步骤见

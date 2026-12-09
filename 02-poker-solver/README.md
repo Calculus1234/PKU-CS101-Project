@@ -8,7 +8,7 @@
 
 ### 路线 A：只想看效果 —— 下载即用
 
-到 [Releases](../../releases) 下载：
+到 [Releases](../../../releases) 下载：
 
 | 文件 | 说明 |
 | :--- | :--- |
@@ -437,4 +437,4 @@ dotnet run --project src/Cli -- --test
 
 ## 许可证
 
-[MIT License](LICENSE)
+[MIT License](../LICENSE)
