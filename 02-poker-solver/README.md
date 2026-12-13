@@ -23,7 +23,7 @@
 dotnet run --project src/Cli -- --test
 ```
 
-输出应为 8 个用例全部 PASS。再跑一个具体残局：
+输出应为 10 项全部 PASS（8 个牌局 + 限时、并行停止各 1 项）。再跑一个具体残局：
 
 ```bash
 dotnet run --project src/Cli -- "44 66 10 J QQQ K A 22 大王" "3333 4 555 6 777 8 1010 JJ KK 小王"
@@ -303,7 +303,7 @@ dotnet run --project src/Cli -- --test
 
 ### 回归测试
 
-`dotnet run --project src/Cli -- --test` 覆盖 8 个用例，全部与人工核对 / 第三方小程序结论一致：
+`dotnet run --project src/Cli -- --test` 覆盖 8 个牌局（另有限时、并行停止 2 项检查），牌局结论全部与人工核对 / 第三方小程序一致：
 
 | 用例 | 我方 | 结论 | 我们的耗时 |
 | :--- | :--- | :--- | :--- |
@@ -423,7 +423,7 @@ dotnet run --project src/Cli -- --test
 
 ### 验证方法及结果
 
-- `dotnet run --project src/Cli -- --test` 的 8 个用例全部通过。
+- `dotnet run --project src/Cli -- --test` 的 8 个牌局与 2 项并行检查全部通过。
 - 关键残局与微信小程序结论逐一对齐（图1 无解、图4 死局、20v14 首手 `10`）。
 - 性能数据均为本机实测（4 线程 / 2^26 表），记录在[测试与结果](#测试与结果)。
 

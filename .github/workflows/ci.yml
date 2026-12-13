@@ -7,6 +7,30 @@ on:
   workflow_dispatch:
 
 jobs:
+  chess-engine:
+    name: 暗棋引擎 · 规则回归 + 无头对战冒烟
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Rules regression
+        run: dotnet run -c Release --project 01-chess-engine/tools/headless/rules
+
+      - name: Castling regression
+        run: dotnet run -c Release --project 01-chess-engine/tools/headless/castle
+
+      # 只确认对战流程能跑完，不核对胜率（搜索按耗时截断，结果随机器变化）
+      - name: Headless battle smoke test
+        run: |
+          dotnet run -c Release --project 01-chess-engine/tools/headless/simulator -- battle predator 2 300 2 100 200 8 4 3 \
+            noponder shuffled aiformation style=Aggressive outcomes
+
   poker-solver:
     name: 解牌器 · 编译 + 回归测试
     runs-on: ubuntu-latest
@@ -22,7 +46,7 @@ jobs:
       - name: Build
         run: dotnet build 02-poker-solver/src/Cli/PokerSolver.Cli.csproj -c Release
 
-      # 8 个用例：小局面 + 4 张挑战局 + 20v14。任何结论不对都会让 CI 失败。
+      # 8 个牌局（20v14 同时核对首手）+ 限时与并行停止 2 项。任何结论不对都会让 CI 失败。
       - name: Regression tests
         run: dotnet run --project 02-poker-solver/src/Cli -c Release -- --test
 

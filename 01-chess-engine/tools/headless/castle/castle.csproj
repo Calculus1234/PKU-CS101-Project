@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="../Engine.props" />
+
+  <ItemGroup>
+    <Compile Include="../../castle_regression.cs" />
+  </ItemGroup>
+
+</Project>

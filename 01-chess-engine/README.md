@@ -147,7 +147,19 @@ v86 → v120 的每次改动都做 A/B 对照，**所有失败的回退**都被�
 - Unity 2022.3.62f3c1
 - 无头对战依赖 Unity 自带的 .NET 运行时（`Editor/Data/NetCoreRuntime/dotnet.exe`）
 
-### 无头对战
+### 只用 .NET 8 SDK（不需要 Unity）
+
+引擎的 Core / Logic / AI 不依赖 UnityEngine，可以直接编译运行：
+
+```bash
+cd 01-chess-engine
+dotnet run -c Release --project tools/headless/rules     # 规则回归
+dotnet run -c Release --project tools/headless/castle    # 易位回归
+dotnet run -c Release --project tools/headless/simulator -- battle predator 4 3000 4 400 1400 64 16 6 \
+  noponder shuffled aiformation style=Aggressive outcomes
+```
+
+### 无头对战（Unity 自带运行时）
 
 ```bash
 DOTNET="D:/Unity/2022.3.62f3c1/Editor/Data/NetCoreRuntime/dotnet.exe"
