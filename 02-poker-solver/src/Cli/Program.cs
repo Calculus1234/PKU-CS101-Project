@@ -43,7 +43,7 @@ namespace PokerSolver.Cli
             Console.WriteLine();
             Console.WriteLine("选项：");
             Console.WriteLine("  --lead my|opp     谁先手（默认 my）");
-            Console.WriteLine("  --threads N       并行线程数（默认 CPU-1）");
+            Console.WriteLine("  --threads N       并行线程数（默认 4，核数不足时取 CPU-1）");
             Console.WriteLine("  --table-log N     置换表 2^N 条（默认 24）");
             Console.WriteLine("  --time MS         时间上限毫秒（默认 180000）");
         }
@@ -53,7 +53,7 @@ namespace PokerSolver.Cli
             string myText = null;
             string oppText = null;
             bool iLead = true;
-            int threads = Math.Max(1, Environment.ProcessorCount - 1);
+            int threads = Math.Max(1, Math.Min(4, Environment.ProcessorCount - 1));
             int tableLog = 24;
             int timeLimitMs = 180000;
 
@@ -62,7 +62,14 @@ namespace PokerSolver.Cli
                 string a = args[i];
                 if (a == "--lead")
                 {
-                    if (i + 1 < args.Length) iLead = args[++i] != "opp";
+                    string who = i + 1 < args.Length ? args[++i] : "";
+                    if (who != "my" && who != "opp")
+                    {
+                        // 写错了不能默默当成「我方先手」，那会算出另一个局面的结论
+                        Console.WriteLine("--lead 只能是 my 或 opp，收到：" + (who == "" ? "（空）" : who));
+                        return 1;
+                    }
+                    iLead = who == "my";
                 }
                 else if (a == "--threads")
                 {
@@ -100,6 +107,19 @@ namespace PokerSolver.Cli
             {
                 Console.WriteLine("对方手牌解析失败：" + err);
                 return 1;
+            }
+
+            // 一副牌：双方合计每种点数最多 4 张、每种王最多 1 张
+            for (int r = 0; r < CardUtil.RankCount; r++)
+            {
+                int total = CardUtil.GetCount(my, r) + CardUtil.GetCount(opp, r);
+                int max = r >= CardUtil.SmallJoker ? 1 : 4;
+                if (total > max)
+                {
+                    Console.WriteLine("双方合计 " + total + " 张 " + CardUtil.RankNames[r]
+                        + "，超过一副牌的 " + max + " 张，请检查输入。");
+                    return 1;
+                }
             }
 
             int myCount = CardUtil.TotalCount(my);
@@ -164,8 +184,10 @@ namespace PokerSolver.Cli
 
             Console.WriteLine(myWin ? "✔ 我方必胜" : "✘ 我方无解（对方有必胜策略）");
 
-            if (!first.IsPass && myWin)
-                Console.WriteLine("首手：" + MoveUtil.Describe(first));
+            // first 是先手方的第一手。只有先手方必胜时它才是制胜首手；
+            // 先手方必败时它只是「抵抗走法」，不能当建议打印出来。
+            if (!first.IsPass && myWin == iLead)
+                Console.WriteLine((iLead ? "首手：" : "对方制胜首手：") + MoveUtil.Describe(first));
 
             Console.WriteLine("耗时：" + (elapsedMs / 1000.0).ToString("F2") + " 秒");
             Console.WriteLine("节点：" + nodes.ToString("N0"));
@@ -218,6 +240,12 @@ namespace PokerSolver.Cli
                 "20v14 唯一解"
             };
 
+            // 首手也有标准答案的用例（null = 只核对胜负）
+            string[] expectFirst = new string[]
+            {
+                null, null, null, null, null, null, null, "10"
+            };
+
             int pass = 0;
             int fail = 0;
 
@@ -239,6 +267,7 @@ namespace PokerSolver.Cli
 
                 bool win;
                 double ms;
+                Move first;
 
                 if (useParallel)
                 {
@@ -257,6 +286,7 @@ namespace PokerSolver.Cli
                     }
                     win = pr.CurrentWins;
                     ms = pr.ElapsedMs;
+                    first = pr.FirstMove;
                 }
                 else
                 {
@@ -270,20 +300,78 @@ namespace PokerSolver.Cli
                     }
                     win = sr.CanWin;
                     ms = sr.ElapsedMs;
+                    first = sr.FirstMove;
                 }
 
-                bool ok = win == expectWin[i];
+                bool ok = win == expectWin[i]
+                    && (expectFirst[i] == null || MoveUtil.Describe(first) == expectFirst[i]);
                 if (ok) pass++; else fail++;
 
                 Console.WriteLine((ok ? "[PASS] " : "[FAIL] ")
                     + names[i] + " 结果=" + (win ? "必胜" : "无解")
                     + " 期望=" + (expectWin[i] ? "必胜" : "无解")
+                    + (expectFirst[i] == null ? "" : " 首手=" + MoveUtil.Describe(first) + " 期望首手=" + expectFirst[i])
                     + " 耗时=" + (ms / 1000.0).ToString("F2") + "s");
             }
+
+            Check("限时将尽时不能误判必败", TestDeadlineNeverLies(), ref pass, ref fail);
+            Check("找到解后其他线程及时停下", TestStopsAfterFound(), ref pass, ref fail);
 
             Console.WriteLine();
             Console.WriteLine("通过 " + pass + " / " + (pass + fail));
             return fail == 0 ? 0 : 1;
+        }
+
+        private static void Check(string name, bool ok, ref int pass, ref int fail)
+        {
+            if (ok) pass++; else fail++;
+            Console.WriteLine((ok ? "[PASS] " : "[FAIL] ") + name);
+        }
+
+        /// <summary>
+        /// 台面上有牌、所有「压」都不行、但「过」能赢的局面：
+        /// 时间不够验证「过」时只能返回未完成，绝不能返回必败。
+        /// </summary>
+        private static bool TestDeadlineNeverLies()
+        {
+            ulong my, opp, table;
+            string err;
+            CardUtil.TryParse("55 8 10 KK", out my, out err);
+            CardUtil.TryParse("55 6 1010", out opp, out err);
+            CardUtil.TryParse("1010", out table, out err);
+            var prev = new Move { Type = MoveType.Pair, Rank = 7, Length = 1, Cards = table };
+
+            var full = ParallelSolver.SolveWithPrev(my, opp, prev,
+                new ParallelSolveOptions { TimeLimitMs = 10000, ThreadCount = 2, MaxTableLog2 = 16 });
+            if (!full.Completed || !full.CurrentWins || !full.FirstMove.IsPass) return false;
+
+            foreach (int limit in new int[] { 1, 20, 50 })
+            {
+                var r = ParallelSolver.SolveWithPrev(my, opp, prev,
+                    new ParallelSolveOptions { TimeLimitMs = limit, ThreadCount = 2, MaxTableLog2 = 16 });
+                if (r.Completed && !r.CurrentWins) return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// 17v17：有一个候选很快就能证明必胜，其余候选要搜很久。
+        /// 找到解后若不中断其他线程，总节点数约 2300 万；及时停下约 200 万。
+        /// 用节点数而不是耗时判断，避免受机器快慢影响。
+        /// </summary>
+        private static bool TestStopsAfterFound()
+        {
+            ulong my, opp;
+            string err;
+            CardUtil.TryParse("4 5 6 77 9 10 J Q KK AA 22 小王 大王", out my, out err);
+            CardUtil.TryParse("33 44 6 77 8 9 10 JJ Q K A 22", out opp, out err);
+
+            var r = ParallelSolver.Solve(my, opp, new ParallelSolveOptions
+            {
+                TimeLimitMs = 60000, ThreadCount = 4, MaxTableLog2 = 22,
+                TotalMemoryLimitBytes = 3_000_000_000L
+            });
+            return r.Completed && r.CurrentWins && r.TotalNodes < 12_000_000L;
         }
     }
 }

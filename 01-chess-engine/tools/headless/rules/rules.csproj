@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Import Project="../Engine.props" />
+
+  <ItemGroup>
+    <Compile Include="../../rules_regression.cs" />
+  </ItemGroup>
+
+</Project>

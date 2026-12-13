@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 
 namespace PokerSolver
 {
@@ -140,6 +141,12 @@ namespace PokerSolver
             _sw.Stop();
             return result;
         }
+
+        /// <summary>
+        /// 外部停止信号（并行求解时各线程共享同一个数组，[0] != 0 表示停止）。
+        /// 停止和超时走同一条退出路径：结果作废、不写置换表，LastTimedOut 为 true。
+        /// </summary>
+        internal int[] StopSignal;
 
         public long LastNodes { get { return _nodes; } }
         public bool LastTimedOut { get { return _timedOut; } }
@@ -405,7 +412,9 @@ namespace PokerSolver
             if (_timedOut) return false;
 
             _nodes++;
-            if ((_nodes & 0x3FF) == 0 && _sw.ElapsedMilliseconds > _timeLimitMs)
+            if ((_nodes & 0x3FF) == 0 &&
+                (_sw.ElapsedMilliseconds > _timeLimitMs ||
+                 (StopSignal != null && Volatile.Read(ref StopSignal[0]) != 0)))
             {
                 _timedOut = true;
                 return false;
