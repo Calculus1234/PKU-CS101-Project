@@ -134,7 +134,8 @@ namespace PokerSolver
             var stopwatch = Stopwatch.StartNew();
             long deadlineMs = opt.TimeLimitMs;   // 全局总时限，不是每个候选单独计时
 
-            int stopFlag = 0;
+            // 用数组而不是局部 int：要传进每个线程的 DDSolver，让搜索内部也能及时停下
+            int[] stopFlag = new int[1];
             int foundIndex = -1;
             long[] threadNodes = new long[threadCount];
             bool[] threadTimedOut = new bool[threadCount];
@@ -152,7 +153,7 @@ namespace PokerSolver
 
                     try
                     {
-                        var solver = new DDSolver(opt.MaxTableLog2);
+                        var solver = new DDSolver(opt.MaxTableLog2) { StopSignal = stopFlag };
                         long mem = totalMemLimit;
 
                         // 静态分片（i += threadCount）：实测比动态任务队列快一倍。
@@ -161,7 +162,7 @@ namespace PokerSolver
                         // 且打散了每线程 TT 的时间局部性（节点数 41M → 68M）。
                         for (int i = tid; i < rootMoves.Count; i += threadCount)
                         {
-                            if (Volatile.Read(ref stopFlag) != 0) break;
+                            if (Volatile.Read(ref stopFlag[0]) != 0) break;
 
                             // 全局预算：每个候选只能用剩余时间
                             long remain = deadlineMs - stopwatch.ElapsedMilliseconds;
@@ -173,7 +174,7 @@ namespace PokerSolver
                             if (m.Cards == firstHand)
                             {
                                 Interlocked.Exchange(ref foundIndex, i);
-                                Interlocked.Exchange(ref stopFlag, 1);
+                                Interlocked.Exchange(ref stopFlag[0], 1);
                                 break;
                             }
 
@@ -182,8 +183,10 @@ namespace PokerSolver
                             myNodes += solver.LastNodes;
 
                             // 关键：超时时 Win 也会返回 false，绝不能当成「对方输」
+                            // （别的线程已找到解、搜索被中途叫停时，也从这里退出）
                             if (solver.LastTimedOut)
                             {
+                                if (Volatile.Read(ref stopFlag[0]) != 0) break;
                                 myTimedOut = true;
                                 continue;
                             }
@@ -191,7 +194,7 @@ namespace PokerSolver
                             if (!oppWins)
                             {
                                 Interlocked.Exchange(ref foundIndex, i);
-                                Interlocked.Exchange(ref stopFlag, 1);
+                                Interlocked.Exchange(ref stopFlag[0], 1);
                                 break;
                             }
                         }
@@ -244,21 +247,19 @@ namespace PokerSolver
             bool passWins = false;
             if (idx < 0 && !prev.IsPass && !anyTimeout)
             {
-                long remain = deadlineMs - stopwatch.ElapsedMilliseconds;
-                if (remain > 50)
-                {
-                    LastEnteredPassCheck = true;
+                // 剩余时间再少也要去搜「过」，不能跳过它直接判必败：
+                // 小局面 100ms 内就能得出结论，搜不完则按超时处理，返回「未完成」。
+                long remain = Math.Max(100, deadlineMs - stopwatch.ElapsedMilliseconds);
+                LastEnteredPassCheck = true;
 
-                    var passSolver = new DDSolver(opt.MaxTableLog2);
-                    long mem = totalMemLimit;
-                    bool oppWins = passSolver.ProbeChild(firstHand, secondHand, Move.Pass,
-                        (int)Math.Max(100, Math.Min(remain, int.MaxValue)), mem);
+                var passSolver = new DDSolver(opt.MaxTableLog2);
+                bool oppWins = passSolver.ProbeChild(firstHand, secondHand, Move.Pass,
+                    (int)Math.Min(remain, int.MaxValue), totalMemLimit);
 
-                    if (passSolver.LastTimedOut)
-                        anyTimeout = true;
-                    else if (!oppWins)
-                        passWins = true;
-                }
+                if (passSolver.LastTimedOut)
+                    anyTimeout = true;
+                else if (!oppWins)
+                    passWins = true;
             }
 
             LastPassWins = passWins;
