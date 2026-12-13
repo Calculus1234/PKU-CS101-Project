@@ -74,7 +74,7 @@
 
 ```json
 {
-  "enableExternalTools": true,
+  "enableExternalTools": false,
   "maxToolRounds": 2,
   "tools": [
     {
@@ -83,7 +83,8 @@
       "description": "告诉模型这个工具能干什么",
       "command": "python",
       "args": ["python_tools/my_tool.py"],
-      "mode": "agent"
+      "mode": "agent",
+      "requireConfirm": true
     }
   ]
 }

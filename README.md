@@ -161,8 +161,8 @@ PKU-CS101-Project/
 
 **引用与复用**：
 
-- 第三方资源：Unity 引擎、Photon（多人）、A* Pathfinding Project、Shell Fur URP 着色器（暗棋/宠物项目使用，未包含在本仓库）。
-- 无第三方算法库依赖，核心算法均为本项目实现。
+- 第三方资源：Unity 引擎、Photon（多人）、A\* Pathfinding Project、MonoBehaviourTree（Qriva）、Yarn Spinner、LLMUnity、Shell Fur URP 着色器、HoyoToon。以上均未包含在本仓库。
+- **算法主体自研**：解牌器的求解器、暗棋的信念推断与搜索均为本项目实现；《大限将至》的行为树、对话与寻路基于上述开源库，本项目实现的是桥接、状态机调度与降级策略。
 
 ---
 

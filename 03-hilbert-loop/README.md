@@ -45,7 +45,7 @@ NPC 不是简单的脚本触发器，而是有日程与动机的状态机：
 | :--- | :--- | :--- |
 | 日程与状态 | `src/Scripts/NPC/` | 起床、搜证、开会、私聊、投票的状态流转 |
 | **寻路（A\*）** | `src/Scripts/NPC/NPCNavigator.cs`、`Bridges/AStarBridge.cs` | 详见 [寻路算法说明](docs/寻路算法说明.md)：f=g+h、Octile 启发式、两级降级、自动开门、卡死保护 |
-| 行为树 | `src/Scripts/Core/` | 条件节点 + 动作节点的组合决策 |
+| 行为树 | `src/Scripts/Bridges/BehaviorTreeBridge.cs` | 接入开源行为树 **MonoBehaviourTree（Qriva）**；本项目实现事件通道、黑板读写与降级 |
 | 证据系统 | `src/Scripts/Evidence/` | 线索的获取、持有、展示与推理链 |
 | 会议与投票 | `src/Scripts/Meeting/`、`Voting/` | 圆桌会议的发言顺序与投票计票 |
 | 交互 | `src/Scripts/Interaction/` | 玩家与 NPC、道具、场景的交互 |
@@ -106,7 +106,7 @@ Interaction / Items / LLM / Meeting / Monitor / NPC / Player / UI / Voting）。
 
 - 场景与预制体（`Assets/Scenes`、`Prefabs`）
 - 美术资源（`Assets/Art`）
-- 第三方包：A* Pathfinding Project、LLMUnity
+- 第三方包：**MonoBehaviourTree（Qriva）** 行为树、**Yarn Spinner** 对话、A\* Pathfinding Project 寻路、LLMUnity 本地推理
 - 本地 LLM 模型文件
 
 **推荐体验方式**：从 itch.io 下载已发布的完整版本。
